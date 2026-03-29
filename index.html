@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-width=1.0">
+    <title>Shop Stock Controller</title>
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --text-color: #00ff00;
+            --container-bg: #161b22;
+        }
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        h1 {
+            color: #ffffff;
+            margin-bottom: 5px;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        p.subtitle {
+            color: #8b949e;
+            margin-bottom: 20px;
+            font-size: 0.9em;
+        }
+        .terminal-container {
+            width: 100%;
+            max-width: 900px;
+            background-color: var(--container-bg);
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        #output {
+            width: 100%;
+            height: 60vh;
+            background-color: transparent;
+            color: var(--text-color);
+            padding: 15px;
+            border: none;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            font-size: 16px;
+            resize: none;
+            outline: none;
+            box-sizing: border-box;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        
+        .input-line {
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            border-top: 1px solid #30363d;
+            background-color: #090c10;
+        }
+        .input-line span {
+            color: #ffaa00;
+            margin-right: 15px;
+            font-weight: bold;
+            font-size: 18px;
+        }
+        #cmdInput {
+            flex-grow: 1;
+            background-color: transparent;
+            color: #ffffff;
+            border: none;
+            outline: none;
+            font-size: 16px;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        #cmdInput:disabled {
+            opacity: 0.5;
+            color: #888;
+        }
+        #cmdInput::placeholder {
+            color: #8b949e;
+        }
+        
+        /* Emscripten spinner */
+        .spinner {
+            height: 30px;
+            width: 30px;
+            margin: 0 auto;
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            border-radius: 50%;
+            border: 4px solid #30363d;
+            border-top: 4px solid #00ff00;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="spinner" id='spinner'></div>
+    <h1>Shop Stock Controller</h1>
+    <p class="subtitle">Seamless WASM C++ Emulation (No Popups)</p>
+
+    <div class="terminal-container">
+        <textarea id="output" readonly autocomplete="off"></textarea>
+        <div class="input-line">
+            <span>&#10095;</span>
+            <input type="text" id="cmdInput" disabled autocomplete="off" placeholder="Booting system...">
+        </div>
+    </div>
+
+    <script>
+        var spinnerElement = document.getElementById('spinner');
+        var inputElement = document.getElementById('cmdInput');
+        var outElement = document.getElementById('output');
+
+        var Module = {
+            preRun: [],
+            postRun: [],
+            print: (function() {
+                if (outElement) outElement.value = ''; // clear initial contents
+                return function(text) {
+                    if (arguments.length > 1) text = Array.prototype.slice.call(arguments).join(' ');
+                    console.log(text);
+                    if (outElement) {
+                        outElement.value += text + "\n";
+                        outElement.scrollTop = outElement.scrollHeight; // Keep cursor at bottom
+                    }
+                };
+            })(),
+            printErr: function(text) {
+                if (arguments.length > 1) text = Array.prototype.slice.call(arguments).join(' ');
+                console.error(text);
+            },
+            setStatus: function(text) {
+                if (!Module.setStatus.last) Module.setStatus.last = { time: Date.now(), text: '' };
+                if (text === Module.setStatus.last.text) return;
+                var match = text.match(/([^(]+)\((\d+(\.\d+)?)\/(\d+)\)/);
+                var now = Date.now();
+                if (match && now - Module.setStatus.last.time < 30) return; // avoid updating too often
+                Module.setStatus.last.time = now;
+                Module.setStatus.last.text = text;
+                if (text) {
+                    console.log("Status: " + text);
+                } else {
+                    if (spinnerElement) spinnerElement.style.display = 'none';
+                    if (inputElement) {
+                        inputElement.disabled = false;
+                        inputElement.placeholder = "Type your input here and press Enter...";
+                        inputElement.focus();
+                    }
+                }
+            },
+            totalDependencies: 0,
+            monitorRunDependencies: function(left) {
+                this.totalDependencies = Math.max(this.totalDependencies, left);
+                Module.setStatus(left ? 'Preparing... (' + (this.totalDependencies-left) + '/' + this.totalDependencies + ')' : 'All downloads complete.');
+            }
+        };
+        Module.setStatus('Downloading...');
+        window.onerror = function(event) {
+            Module.setStatus('Exception thrown, see JavaScript console');
+            spinnerElement.style.display = 'none';
+            Module.setStatus = function(text) {
+                if (text) Module.printErr('[post-exception status] ' + text);
+            };
+        };
+        
+        // Ensure textarea clicks focus the input cleanly
+        outElement.addEventListener("click", function() {
+            if(!inputElement.disabled) inputElement.focus();
+        });
+    </script>
+    <script async type="text/javascript" src="index.js"></script>
+</body>
+</html>
